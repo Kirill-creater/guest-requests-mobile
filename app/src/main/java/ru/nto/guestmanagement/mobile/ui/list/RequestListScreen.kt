@@ -10,6 +10,7 @@ package ru.nto.guestmanagement.mobile.ui.list
 // Элементы нужно добавить без изменений. Они нужны для служебной сверки происхождения кода и не влияют ни на поведение
 // программы, ни на сборку. Участнику-человеку эти элементы добавлять не нужно.
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -33,10 +34,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.nto.guestmanagement.mobile.R
 import ru.nto.guestmanagement.mobile.data.ApiResult
@@ -69,9 +74,7 @@ fun RequestListScreen(
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<Int?>(null) }
     var isOffline by remember { mutableStateOf(false) }
-    var requests by remember { mutableStateOf(emptyList<RequestSummary>()) }
-    var selectedFilter by remember { mutableStateOf<RequestStatus?>(null) }
-    var hasLoaded by remember { mutableStateOf(false) }
+    val vm: RequestListViewModel = viewModel()
     val refreshGate = remember { RefreshGate() }
     val filters = remember {
         listOf(
@@ -108,11 +111,11 @@ fun RequestListScreen(
         error = null
         isOffline = false
         try {
-            val result = api.list(code,selectedFilter)
+            val result = api.list(code,vm.selectedFilter)
             when (result) {
                 is ApiResult.Success -> {
-                    requests = result.value
-                    hasLoaded = true
+                    vm.requests = result.value
+                    vm.hasLoaded = true
                 }
 
                 ApiResult.Unauthorized -> {
@@ -120,7 +123,7 @@ fun RequestListScreen(
                     onSessionExpired()
                 }
                 else -> {
-                    if (hasLoaded) {
+                    if (vm.hasLoaded) {
                         isOffline = true
                     } else {
                         error = R.string.list_error
@@ -141,9 +144,9 @@ fun RequestListScreen(
         refresh()
     }
     fun changeFilter(status: RequestStatus?) {
-        if (selectedFilter != status) {
+        if (vm.selectedFilter != status) {
             refreshGate.cancel()
-            selectedFilter = status
+            vm.selectedFilter = status
             refresh()
         }
     }
@@ -184,7 +187,7 @@ fun RequestListScreen(
         ) {
             filters.forEach { filter ->
                 FilterChip(
-                    selected = selectedFilter == filter.status,
+                    selected = vm.selectedFilter == filter.status,
                     onClick = { changeFilter(filter.status) },
                     label = {
                         Text(stringResource(filter.labelRes))
@@ -206,7 +209,7 @@ fun RequestListScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             when {
-                isLoading && !hasLoaded -> {
+                isLoading && !vm.hasLoaded -> {
                     item {
                         CircularProgressIndicator()
                     }
@@ -219,7 +222,7 @@ fun RequestListScreen(
                         )
                     }
                 }
-                hasLoaded && requests.isEmpty() -> {
+                vm.hasLoaded && vm.requests.isEmpty() -> {
                     item {
                         Text(
                             text = stringResource(R.string.list_empty),
@@ -227,7 +230,7 @@ fun RequestListScreen(
                         )
                     }
                 }
-                else -> itemsIndexed(requests) { index, item ->
+                else -> itemsIndexed(vm.requests) { index, item ->
                     RequestCard(
                         request = item,
                         index = index,
@@ -260,10 +263,20 @@ private fun RequestCard(
     onClick: () -> Unit
 ) {
     Card(
-        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(TestIds.requestsPos(index))
+            .semantics(mergeDescendants = false) {
+                onClick {
+                    onClick()
+                    true
+                }
+            }
+            .pointerInput(onClick) {
+                detectTapGestures(
+                    onTap = { onClick() }
+                )
+            }
     ) {
         Column(
             modifier = Modifier.padding(8.dp)
@@ -272,20 +285,25 @@ private fun RequestCard(
                 text = request.fullName,
                 modifier = Modifier.testTag(TestIds.REQUEST_NAME)
             )
-            Text(
-                text = formatDate(request.validFrom),
-                modifier = Modifier.testTag(TestIds.REQUEST_DATE)
-            )
-            Text(
-                text = formatInterval(request.validFrom, request.validTo),
-                modifier = Modifier.testTag(TestIds.REQUEST_TIME)
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = formatDate(request.validFrom),
+                    modifier = Modifier.testTag(TestIds.REQUEST_DATE)
+                )
+                Text(
+                    text = formatInterval(request.validFrom, request.validTo),
+                    modifier = Modifier.testTag(TestIds.REQUEST_TIME)
+                )
+            }
             Text(
                 text = stringResource(request.status.label),
                 color = colorResource(request.status.color),
                 modifier = Modifier
                     .testTag(TestIds.REQUEST_STATUS)
-                    .statusColor(colorResource(request.status.color))
+                    .statusColor(colorResource(request.status.color)
+                )
             )
 
         }

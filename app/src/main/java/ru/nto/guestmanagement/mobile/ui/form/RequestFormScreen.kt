@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -310,24 +311,28 @@ private fun FormField(
     error: String? = null,
     errorTag: String = ""
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChangeVal,
-        label = { Text(label) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag),
-        singleLine = true,
-        isError = error != null,
-        supportingText = {
-            if (error != null) {
-                Text(
-                    text = error,
-                    modifier = Modifier.testTag(errorTag)
-                )
-            }
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChangeVal,
+            label = { Text(label) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag),
+            singleLine = true,
+            isError = error != null
+        )
+
+        if (error != null) {
+            Text(
+                text = error,
+                modifier = Modifier.testTag(errorTag),
+                color = MaterialTheme.colorScheme.error
+            )
         }
-    )
+    }
 }
 
 private fun parseDate(value: String): LocalDate? {
